@@ -59,6 +59,7 @@
   .ship .row .lab{color:var(--muted); font-weight:700; font-size:.8rem; margin-right:6px;}
   .ship .addr{font-weight:500;}
   .ship-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .contact-btns{display:contents;}
   .btn-copy{background:var(--sage); color:#fff; border-color:var(--sage);}
   .btn-copy:hover{filter:brightness(1.05);}
   .btn-edit{background:transparent; border:1px solid var(--line); color:var(--muted); font-weight:500; font-size:.8rem; display:none;}
@@ -143,7 +144,7 @@
     </div>
     <div class="ship-actions">
       <button class="btn btn-copy" id="copyAddr">📋 주소 복사</button>
-      <button class="btn btn-copy" id="copyContact">📞 연락처 복사</button>
+      <span id="contactBtns" class="contact-btns"></span>
       <button class="btn btn-edit" id="shipEdit">✏ 수정</button>
     </div>
   </section>
@@ -399,40 +400,57 @@
   var shipCard = document.getElementById("shipCard");
   var shipRecipientEl = document.getElementById("shipRecipient");
   var shipAddressEl = document.getElementById("shipAddress");
-  function shipText(){
-    var r = shipData.ship_recipient || "", a = shipData.ship_address || "";
-    return [(r ? "받는 사람: " + r : ""), (a ? "주소: " + a : "")].filter(Boolean).join("\n");
+  var contactBtns = document.getElementById("contactBtns");
+  function parseContact(v){ if(!v) return null; var i = v.indexOf("|"); if(i < 0) return { name:"", phone:v.trim() }; return { name: v.slice(0,i).trim(), phone: v.slice(i+1).trim() }; }
+  function contacts(){ return [parseContact(shipData.ship_c1), parseContact(shipData.ship_c2)].filter(function(c){ return c && (c.name || c.phone); }); }
+  function copyText(text, okMsg){
+    if(!text){ showToast("아직 정보가 없어요."); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }).catch(function(){ showToast("복사에 실패했어요."); }); }
+    else { showToast("복사를 지원하지 않는 브라우저예요."); }
   }
   function renderShip(){
-    shipRecipientEl.textContent = shipData.ship_recipient || "";
+    var cs = contacts();
+    shipRecipientEl.textContent = cs.map(function(c){ return (c.name ? c.name + " " : "") + c.phone; }).join("  또는  ");
     shipAddressEl.textContent = shipData.ship_address || "";
-    var has = !!(shipData.ship_recipient || shipData.ship_address);
+    contactBtns.textContent = "";
+    cs.forEach(function(c){
+      if(!c.phone) return;
+      var b = document.createElement("button"); b.className = "btn btn-copy";
+      b.textContent = "📞 " + (c.name || "연락처") + " 번호";
+      b.addEventListener("click", function(){ copyText(c.phone, (c.name ? c.name + " " : "") + "번호가 복사됐어요 📞"); });
+      contactBtns.appendChild(b);
+    });
+    var has = !!(cs.length || shipData.ship_address);
     shipCard.hidden = !(has || isAdmin);
     shipCard.classList.toggle("admin", isAdmin);
   }
   function loadShip(){
-    return client.from("app_config").select("key,value").in("key", ["ship_recipient","ship_address"]).then(function(res){
+    return client.from("app_config").select("key,value").in("key", ["ship_c1","ship_c2","ship_address"]).then(function(res){
       shipData = {};
       if(res && !res.error){ (res.data || []).forEach(function(x){ shipData[x.key] = x.value; }); }
       renderShip();
     });
   }
-  function doCopy(text, okMsg){
-    if(!text){ showToast("아직 정보가 없어요."); return; }
-    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }).catch(function(){ showToast("복사에 실패했어요."); }); }
-    else { showToast("복사를 지원하지 않는 브라우저예요."); }
-  }
-  document.getElementById("copyAddr").addEventListener("click", function(){ doCopy(shipData.ship_address || "", "주소가 복사됐어요 📋"); });
-  document.getElementById("copyContact").addEventListener("click", function(){ doCopy(shipData.ship_recipient || "", "연락처가 복사됐어요 📞"); });
+  document.getElementById("copyAddr").addEventListener("click", function(){ copyText(shipData.ship_address || "", "주소가 복사됐어요 📋"); });
   document.getElementById("shipEdit").addEventListener("click", function(){
     if(!isAdmin) return;
-    var r = window.prompt("받는 사람 (이름/연락처)", shipData.ship_recipient || "");
-    if(r === null) return;
-    var a = window.prompt("보낼 곳 주소", shipData.ship_address || "");
-    if(a === null) return;
-    client.from("app_config").upsert([{ key:"ship_recipient", value:r.trim() }, { key:"ship_address", value:a.trim() }]).then(function(res){
+    var c1 = parseContact(shipData.ship_c1) || { name:"", phone:"" };
+    var n1 = window.prompt("받는 사람 1 - 이름", c1.name); if(n1 === null) return;
+    var p1 = window.prompt("받는 사람 1 - 전화번호", c1.phone); if(p1 === null) return;
+    var c2 = parseContact(shipData.ship_c2) || { name:"", phone:"" };
+    var n2 = window.prompt("받는 사람 2 - 이름 (없으면 비워두세요)", c2.name); if(n2 === null) return;
+    var p2 = window.prompt("받는 사람 2 - 전화번호 (없으면 비워두세요)", c2.phone); if(p2 === null) return;
+    var a = window.prompt("보낼 곳 주소", shipData.ship_address || ""); if(a === null) return;
+    var v2 = (n2.trim() || p2.trim()) ? (n2.trim() + "|" + p2.trim()) : "";
+    var rows = [
+      { key:"ship_c1", value: n1.trim() + "|" + p1.trim() },
+      { key:"ship_c2", value: v2 },
+      { key:"ship_address", value: a.trim() }
+    ];
+    client.from("app_config").upsert(rows).then(function(res){
       if(res.error){ showToast("저장 중 오류가 났어요."); return; }
-      shipData.ship_recipient = r.trim(); shipData.ship_address = a.trim(); renderShip(); showToast("받는 곳 정보를 수정했어요.");
+      shipData.ship_c1 = rows[0].value; shipData.ship_c2 = rows[1].value; shipData.ship_address = rows[2].value;
+      renderShip(); showToast("받는 곳 정보를 수정했어요.");
     });
   });
   loadShip();
