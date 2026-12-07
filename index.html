@@ -52,6 +52,18 @@
   .step p{margin:0; font-size:.92rem;}
   .step p b{font-weight:700;}
   .step p span{color:var(--muted); font-size:.86rem;}
+  .ship{background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:18px 22px; margin:16px 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
+  .ship .ship-main{flex:1 1 260px; min-width:0;}
+  .ship h2{margin:0 0 7px; font-size:1.02rem; font-weight:700;}
+  .ship .row{font-size:.95rem; line-height:1.55;}
+  .ship .row .lab{color:var(--muted); font-weight:700; font-size:.8rem; margin-right:6px;}
+  .ship .addr{font-weight:500;}
+  .ship-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .btn-copy{background:var(--sage); color:#fff; border-color:var(--sage);}
+  .btn-copy:hover{filter:brightness(1.05);}
+  .btn-edit{background:transparent; border:1px solid var(--line); color:var(--muted); font-weight:500; font-size:.8rem; display:none;}
+  .ship.admin .btn-edit{display:inline-flex;}
+  .btn-edit:hover{border-color:var(--accent); color:var(--accent-ink);}
   .filterbar{position:sticky; top:0; z-index:5; background:var(--bg); padding:18px 0 12px; margin-top:26px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
   .filterbar .flabel{font-weight:700; font-size:.9rem; margin-right:4px;}
   .chip{border:1px solid var(--line); background:var(--surface); color:var(--ink); font-family:inherit; font-size:.86rem; font-weight:500; padding:7px 13px; border-radius:999px; cursor:pointer; transition:all .15s;}
@@ -123,6 +135,17 @@
     <div class="step"><span class="num">2</span><p><b>이거 선물할게요 누르기</b><br><span>이름을 남기면 ‘○○이가 보냈어’로 표시돼요.</span></p></div>
     <div class="step"><span class="num">3</span><p><b>구매해서 선물하기</b><br><span>겹치지 않게 모두에게 공유돼요.</span></p></div>
   </div>
+  <section class="ship" id="shipCard" hidden>
+    <div class="ship-main">
+      <h2>📦 선물 보낼 곳</h2>
+      <div class="row"><span class="lab">받는 사람</span><span id="shipRecipient"></span></div>
+      <div class="row"><span class="lab">주소</span><span class="addr" id="shipAddress"></span></div>
+    </div>
+    <div class="ship-actions">
+      <button class="btn btn-copy" id="shipCopy">📋 받는 곳 복사</button>
+      <button class="btn btn-edit" id="shipEdit">✏ 수정</button>
+    </div>
+  </section>
   <div class="filterbar" id="filterbar">
     <span class="flabel">가격대</span>
     <button class="chip" data-f="all" aria-pressed="true">전체</button>
@@ -284,7 +307,7 @@
 
   // ---- admin unlock ----
   async function sha256(str){ var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)); return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function setAdmin(on){ isAdmin = on; try { sessionStorage.setItem("reg_admin", on ? "1" : "0"); } catch(e){} render(); }
+  function setAdmin(on){ isAdmin = on; try { sessionStorage.setItem("reg_admin", on ? "1" : "0"); } catch(e){} render(); renderShip(); }
 
   async function unlockAdmin(){
     var cfg;
@@ -369,6 +392,49 @@
     .on("postgres_changes", { event: "*", schema: "public", table: "items" }, function(){ loadAll(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "claims" }, function(){ loadAll(); })
     .subscribe(function(st){ if(st === "SUBSCRIBED") setLive(true); });
+
+  // ---- shipping info (받는 곳) ----
+  var shipData = {};
+  var shipCard = document.getElementById("shipCard");
+  var shipRecipientEl = document.getElementById("shipRecipient");
+  var shipAddressEl = document.getElementById("shipAddress");
+  function shipText(){
+    var r = shipData.ship_recipient || "", a = shipData.ship_address || "";
+    return [(r ? "받는 사람: " + r : ""), (a ? "주소: " + a : "")].filter(Boolean).join("\n");
+  }
+  function renderShip(){
+    shipRecipientEl.textContent = shipData.ship_recipient || "";
+    shipAddressEl.textContent = shipData.ship_address || "";
+    var has = !!(shipData.ship_recipient || shipData.ship_address);
+    shipCard.hidden = !(has || isAdmin);
+    shipCard.classList.toggle("admin", isAdmin);
+  }
+  function loadShip(){
+    return client.from("app_config").select("key,value").in("key", ["ship_recipient","ship_address"]).then(function(res){
+      shipData = {};
+      if(res && !res.error){ (res.data || []).forEach(function(x){ shipData[x.key] = x.value; }); }
+      renderShip();
+    });
+  }
+  document.getElementById("shipCopy").addEventListener("click", function(){
+    var t = shipText();
+    if(!t){ showToast("아직 받는 곳 정보가 없어요."); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){ showToast("받는 곳 정보가 복사됐어요 📋"); }).catch(function(){ showToast("복사에 실패했어요."); }); }
+    else { showToast("복사를 지원하지 않는 브라우저예요."); }
+  });
+  document.getElementById("shipEdit").addEventListener("click", function(){
+    if(!isAdmin) return;
+    var r = window.prompt("받는 사람 (이름/연락처)", shipData.ship_recipient || "");
+    if(r === null) return;
+    var a = window.prompt("보낼 곳 주소", shipData.ship_address || "");
+    if(a === null) return;
+    client.from("app_config").upsert([{ key:"ship_recipient", value:r.trim() }, { key:"ship_address", value:a.trim() }]).then(function(res){
+      if(res.error){ showToast("저장 중 오류가 났어요."); return; }
+      shipData.ship_recipient = r.trim(); shipData.ship_address = a.trim(); renderShip(); showToast("받는 곳 정보를 수정했어요.");
+    });
+  });
+  loadShip();
+
   render();
 })();
 </script>
