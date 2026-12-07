@@ -142,7 +142,8 @@
       <div class="row"><span class="lab">주소</span><span class="addr" id="shipAddress"></span></div>
     </div>
     <div class="ship-actions">
-      <button class="btn btn-copy" id="shipCopy">📋 받는 곳 복사</button>
+      <button class="btn btn-copy" id="copyAddr">📋 주소 복사</button>
+      <button class="btn btn-copy" id="copyContact">📞 연락처 복사</button>
       <button class="btn btn-edit" id="shipEdit">✏ 수정</button>
     </div>
   </section>
@@ -416,12 +417,13 @@
       renderShip();
     });
   }
-  document.getElementById("shipCopy").addEventListener("click", function(){
-    var t = shipText();
-    if(!t){ showToast("아직 받는 곳 정보가 없어요."); return; }
-    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){ showToast("받는 곳 정보가 복사됐어요 📋"); }).catch(function(){ showToast("복사에 실패했어요."); }); }
+  function doCopy(text, okMsg){
+    if(!text){ showToast("아직 정보가 없어요."); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }).catch(function(){ showToast("복사에 실패했어요."); }); }
     else { showToast("복사를 지원하지 않는 브라우저예요."); }
-  });
+  }
+  document.getElementById("copyAddr").addEventListener("click", function(){ doCopy(shipData.ship_address || "", "주소가 복사됐어요 📋"); });
+  document.getElementById("copyContact").addEventListener("click", function(){ doCopy(shipData.ship_recipient || "", "연락처가 복사됐어요 📞"); });
   document.getElementById("shipEdit").addEventListener("click", function(){
     if(!isAdmin) return;
     var r = window.prompt("받는 사람 (이름/연락처)", shipData.ship_recipient || "");
