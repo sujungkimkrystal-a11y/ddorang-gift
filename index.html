@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>또랑이 선물 리스트</title>
+<title>또랑이 출산필요 목록</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -125,20 +125,14 @@
 <body>
 <div class="wrap">
   <header class="hero">
-    <span class="eyebrow">BABY GIFT REGISTRY</span>
-    <h1><span class="name">또랑이</span>를 위한<br>선물 리스트</h1>
-    <p class="lede">곧 태어날 또랑이를 함께 맞아주셔서 고마워요. 마음 가는 선물을 골라주세요 🙂</p>
-    <p class="share-note">로그인 없이 누구나 고를 수 있어요. 누군가 <b>이거 선물할게요</b>를 누르면 모두의 화면에 <b>실시간으로 예약됨</b>이 표시돼서 선물이 겹치지 않아요.</p>
+    <span class="eyebrow">BABY CHECKLIST</span>
+    <h1><span class="name">또랑이</span><br>출산필요 목록</h1>
+    <p class="lede">곧 태어날 또랑이에게 필요한 것들을 정리한 목록이에요.</p>
+    <p class="share-note">로그인 없이 누구나 볼 수 있어요. 누군가 <b>제가 준비할게요</b>를 누르면 모두의 화면에 <b>실시간으로 예약됨</b>이 표시돼서 항목이 겹치지 않아요.</p>
   </header>
-  <div class="how">
-    <h2>어떻게 선물하나요?</h2>
-    <div class="step"><span class="num">1</span><p><b>마음에 드는 선물 고르기</b><br><span>구매 링크로 바로 확인할 수 있어요.</span></p></div>
-    <div class="step"><span class="num">2</span><p><b>이거 선물할게요 누르기</b><br><span>이름을 남기면 ‘○○이가 보냈어’로 표시돼요.</span></p></div>
-    <div class="step"><span class="num">3</span><p><b>구매해서 선물하기</b><br><span>겹치지 않게 모두에게 공유돼요.</span></p></div>
-  </div>
   <section class="ship" id="shipCard" hidden>
     <div class="ship-main">
-      <h2>📦 선물 보낼 곳</h2>
+      <h2>📦 보낼 곳</h2>
       <div class="row"><span class="lab">받는 사람</span><span id="shipRecipient"></span></div>
       <div class="row"><span class="lab">주소</span><span class="addr" id="shipAddress"></span></div>
     </div>
@@ -151,8 +145,7 @@
   <div class="filterbar" id="filterbar">
     <span class="flabel">가격대</span>
     <button class="chip" data-f="all" aria-pressed="true">전체</button>
-    <button class="chip" data-f="a" aria-pressed="false">1만원 이하</button>
-    <button class="chip" data-f="b" aria-pressed="false">1만~3만</button>
+    <button class="chip" data-f="b" aria-pressed="false">3만원 이하</button>
     <button class="chip" data-f="c" aria-pressed="false">3만~5만</button>
     <button class="chip" data-f="d" aria-pressed="false">5만~10만</button>
     <button class="chip" data-f="e" aria-pressed="false">10만원 이상</button>
@@ -169,7 +162,7 @@
   <main id="items"></main>
   <footer>
     마음 써주셔서 고맙습니다 <span class="heart">♥</span><br>
-    예약된 선물은 모두에게 실시간으로 표시돼요.<br>
+    예약된 항목은 모두에게 실시간으로 표시돼요.<br>
     <button class="admin-link" id="adminLink">관리자</button>
   </footer>
 </div>
@@ -214,7 +207,7 @@
   function h(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function isUrl(u){ return typeof u === "string" && /^https?:\/\//i.test(u); }
   function won(p){ return (p == null || p === "") ? "가격 미정" : (Number(p).toLocaleString("ko-KR") + "원"); }
-  function tierOf(p){ if(p == null || p === "") return "u"; p = Number(p); if(p <= 10000) return "a"; if(p <= 30000) return "b"; if(p <= 50000) return "c"; if(p <= 100000) return "d"; return "e"; }
+  function tierOf(p){ if(p == null || p === "") return "u"; p = Number(p); if(p <= 30000) return "b"; if(p <= 50000) return "c"; if(p <= 100000) return "d"; return "e"; }
   function setLive(ok){ if(ok){ liveDot.classList.add("on"); liveText.textContent = "실시간 연결됨"; } else { liveDot.classList.remove("on"); liveText.textContent = "연결 실패"; } }
 
   function card(it){
@@ -227,7 +220,7 @@
     art.appendChild(head);
     if(it.brand){ var pm = h("p", "item-meta"); pm.appendChild(h("b", null, it.brand)); art.appendChild(pm); }
     var status = h("div", "claim-status");
-    if(c){ status.textContent = "🎁 " + (c.claimer || "익명") + "이가 보냈어"; } else { status.hidden = true; }
+    if(c){ status.textContent = "✅ " + (c.claimer || "익명") + "이가 준비해요"; } else { status.hidden = true; }
     art.appendChild(status);
     art.appendChild(h("div", "spacer"));
     var actions = h("div", "item-actions");
@@ -236,7 +229,7 @@
     if(c){ var en = h("button", "btn btn-link", "이름 수정"); en.dataset.act = "editname"; actions.appendChild(en); }
     var g = h("button", "btn btn-gift");
     if(c){ g.textContent = "예약 취소"; g.dataset.act = "unclaim"; g.classList.add("is-reserved"); }
-    else { g.textContent = "💝 이거 선물할게요"; g.dataset.act = "claim"; }
+    else { g.textContent = "🙌 제가 준비할게요"; g.dataset.act = "claim"; }
     actions.appendChild(g);
     if(isAdmin){
       var ed = h("button", "btn btn-admin", "✏ 수정"); ed.dataset.act = "edititem"; actions.appendChild(ed);
@@ -274,7 +267,7 @@
 
   // ---- claim / unclaim / edit name ----
   function copyMsg(name, who){
-    var msg = "🎁 [또랑이 출산선물] " + name + " — " + who + "이가 보냈어 😊";
+    var msg = "[또랑이 출산필요목록] " + name + " — " + who + "이가 준비해요 😊";
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(msg).then(function(){ showToast("예약 완료! 메시지가 복사됐어요 💌"); }).catch(function(){ showToast("예약 완료! 🎉"); }); }
     else { showToast("예약 완료! 🎉"); }
   }
@@ -286,7 +279,7 @@
     var name = it ? it.name : "";
     var act = btn.dataset.act;
     if(act === "claim"){
-      var who = window.prompt("이름을 남겨주세요. ‘○○이가 보냈어’로 표시돼요 (나중에 수정 가능)", "");
+      var who = window.prompt("이름을 남겨주세요. ‘○○이가 준비해요’로 표시돼요 (나중에 수정 가능)", "");
       if(who === null) return; who = who.trim(); if(!who){ who = "익명"; }
       btn.disabled = true;
       client.from("claims").upsert({ item_id: id, claimer: who }).then(function(res){ btn.disabled = false; if(res.error){ showToast("오류가 났어요. 다시 시도해주세요."); return; } claims[id] = { item_id: id, claimer: who }; render(); copyMsg(name, who); });
@@ -296,7 +289,7 @@
       if(nw === null) return; nw = nw.trim(); if(!nw){ nw = "익명"; }
       client.from("claims").upsert({ item_id: id, claimer: nw }).then(function(res){ if(res.error){ showToast("오류가 났어요. 다시 시도해주세요."); return; } claims[id] = { item_id: id, claimer: nw }; render(); });
     } else if(act === "unclaim"){
-      if(!window.confirm("이 선물 예약을 취소할까요?")) return;
+      if(!window.confirm("이 항목 예약을 취소할까요?")) return;
       btn.disabled = true;
       client.from("claims").delete().eq("item_id", id).then(function(res){ btn.disabled = false; if(res.error){ showToast("오류가 났어요. 다시 시도해주세요."); return; } delete claims[id]; render(); });
     } else if(act === "edititem"){
